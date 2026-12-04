@@ -261,6 +261,28 @@ function solveLine(n, clues, cell) {
 // Placement enumeration for one line (used only for branching).
 // Returns { count, placements } with count capped at cap+1.
 // ---------------------------------------------------------------------------
+// Cheap check for a fully-known line: its filled runs must equal the
+// clues exactly. propagate() skips re-solving complete lines, so without
+// this a guessed cell that completes a line would never be re-checked and
+// the search could "solve" a grid that violates its clues.
+function lineValid(n, clues, cell) {
+  let b = 0;
+  let run = 0;
+  for (let i = 0; i < n; i++) {
+    if (cell[i] === 1) run++;
+    else if (run) {
+      if (b >= clues.length || clues[b] !== run) return false;
+      b++;
+      run = 0;
+    }
+  }
+  if (run) {
+    if (b >= clues.length || clues[b] !== run) return false;
+    b++;
+  }
+  return b === clues.length;
+}
+
 function newState(H, W) {
   return {
     H,
@@ -369,7 +391,10 @@ function propagate(st, rowClues, colClues, seedR, seedC) {
       const r = qR.pop();
       if (!dirtyR[r]) continue;
       dirtyR[r] = 0;
-      if ((st.rowF[r] | st.rowE[r]) === st.allRow) continue;
+      if ((st.rowF[r] | st.rowE[r]) === st.allRow) {
+        if (!lineValid(W, rowClues[r], rowCells(st, r))) return false;
+        continue;
+      }
       const res = solveLine(W, rowClues[r], rowCells(st, r));
       if (res === null || !res.ok) return false;
       for (let c = 0; c < W; c++) {
@@ -387,7 +412,10 @@ function propagate(st, rowClues, colClues, seedR, seedC) {
       const c = qC.pop();
       if (!dirtyC[c]) continue;
       dirtyC[c] = 0;
-      if ((st.colF[c] | st.colE[c]) === st.allCol) continue;
+      if ((st.colF[c] | st.colE[c]) === st.allCol) {
+        if (!lineValid(H, colClues[c], colCells(st, c))) return false;
+        continue;
+      }
       const res = solveLine(H, colClues[c], colCells(st, c));
       if (res === null || !res.ok) return false;
       for (let r = 0; r < H; r++) {
